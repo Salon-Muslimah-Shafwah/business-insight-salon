@@ -1,11 +1,9 @@
 __pycache__/
 .pytest_cache/
 /.venv/
-/shafwah_insight_engine/.venv/
-/.ipynb_checkpoints/
-/Shafwah_Insight_Engine.ipynb
-/forecasting-7-hari.csv
-/hasil-insight.html
-/shafwah_insight_engine/data/
-/shafwah_insight_engine/hasil_insight.json
-/shafwah_insight_engine/hasil_insight.txt
+.ipynb_checkpoints/
+/artifacts/
+/data/
+/docs/README.engine.md
+/notebooks/
+/tests/

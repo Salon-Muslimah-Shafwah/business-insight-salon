@@ -2,5 +2,3 @@ pandas
 numpy
 fastapi
 uvicorn
-httpx
-pytest
