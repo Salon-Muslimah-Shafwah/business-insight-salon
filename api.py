@@ -1,16 +1,19 @@
 """REST API Smart Business Insight (FastAPI). Dokumentasi interaktif: /docs (Swagger).
 
 Jalankan:  uvicorn api:app --reload
-Konfigurasi lewat environment: DATA_DIR, ATURAN_PATH, TIMEOUT_DETIK.
+Konfigurasi lewat environment: DATA_DIR, ATURAN_PATH, TIMEOUT_DETIK, JWT_SECRET, OWNER_PASSWORD.
 """
 import asyncio, json, os, time
+from hmac import compare_digest
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import FastAPI, HTTPException, Request
+import jwt
+from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse
-from pydantic import BaseModel, Field
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, Field, SecretStr
 
 import insight_engine
 from laporan import render_laporan
@@ -18,6 +21,10 @@ from laporan import render_laporan
 DATA_DIR = os.getenv("DATA_DIR", "data")
 ATURAN_PATH = os.getenv("ATURAN_PATH", "aturan_insight.json")
 TIMEOUT_DETIK = float(os.getenv("TIMEOUT_DETIK", "20"))
+JWT_MASA_BERLAKU = 30 * 60
+JWT_AUDIENS = "shafwah-business-insight"
+JWT_COOKIE = "__Host-insight_token"
+bearer = HTTPBearer(auto_error=False, bearerFormat="JWT")
 
 app = FastAPI(title="Smart Business Insight - Salon Muslimah Shafwah", version="0.1",
               description="Mengubah data transaksi menjadi 3-5 insight naratif berbahasa Indonesia untuk owner. "
@@ -72,6 +79,47 @@ async def galat_handler(_: Request, e: Galat):
     return JSONResponse(status_code=e.status, content={"kode_error": e.kode, "pesan": e.pesan})
 
 
+def _konfigurasi_auth() -> tuple[bytes, bytes]:
+    secret = os.getenv("JWT_SECRET", "").encode()
+    password = os.getenv("OWNER_PASSWORD", "").encode()
+    if len(secret) < 32 or len(password) < 16 or compare_digest(secret, password):
+        raise HTTPException(503, "Autentikasi belum dikonfigurasi.")
+    return secret, password
+
+
+@app.post("/token", summary="Terbitkan token akses pemilik")
+def buat_token(response: Response, password: SecretStr = Body(embed=True)):
+    secret, password_owner = _konfigurasi_auth()
+    if not compare_digest(password.get_secret_value().encode(), password_owner):
+        raise HTTPException(403, "Kata sandi salah.")
+    token = jwt.encode(
+        {"sub": "owner", "aud": JWT_AUDIENS, "exp": int(time.time()) + JWT_MASA_BERLAKU},
+        secret,
+        algorithm="HS256",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    response.set_cookie(JWT_COOKIE, token, max_age=JWT_MASA_BERLAKU,
+                        secure=True, httponly=True, samesite="strict")
+    return {"access_token": token, "token_type": "bearer", "expires_in": JWT_MASA_BERLAKU}
+
+
+def wajib_jwt(request: Request, response: Response,
+              kredensial: Optional[HTTPAuthorizationCredentials] = Depends(bearer)) -> None:
+    token = kredensial.credentials if kredensial else request.cookies.get(JWT_COOKIE)
+    if token:
+        secret, _ = _konfigurasi_auth()
+        try:
+            jwt.decode(token, secret, algorithms=["HS256"], audience=JWT_AUDIENS,
+                       subject="owner", options={"require": ["exp", "sub"]})
+        except jwt.InvalidTokenError:
+            pass
+        else:
+            response.headers["Cache-Control"] = "no-store"
+            return
+    raise HTTPException(401, "Token akses diperlukan atau tidak valid.",
+                        headers={"WWW-Authenticate": "Bearer"})
+
+
 # cache sederhana: dihitung ulang bila file data/aturan berubah
 _cache: dict = {"kunci": None, "hasil": None}
 
@@ -93,7 +141,7 @@ def health():
     return {"status": "ok", "waktu": int(time.time())}
 
 
-@app.get("/insights", response_model=HasilInsight,
+@app.get("/insights", response_model=HasilInsight, dependencies=[Depends(wajib_jwt)],
          responses={404: {"model": GalatResponse}, 500: {"model": GalatResponse}, 504: {"model": GalatResponse}},
          summary="Ambil 3-5 insight terbaru untuk dashboard owner")
 async def ambil_insight():
@@ -111,12 +159,12 @@ async def ambil_insight():
         raise Galat(500, "ENGINE_GAGAL", f"Perhitungan insight gagal: {type(e).__name__}")
 
 
-@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+@app.get("/", response_class=HTMLResponse, include_in_schema=False, dependencies=[Depends(wajib_jwt)])
 async def laporan():
     return render_laporan(await ambil_insight())
 
 
-@app.get("/aturan", summary="Lihat aturan, ambang, dan template (hanya baca)")
+@app.get("/aturan", dependencies=[Depends(wajib_jwt)], summary="Lihat aturan, ambang, dan template (hanya baca)")
 def lihat_aturan():
     if not Path(ATURAN_PATH).exists():
         raise Galat(500, "ATURAN_TIDAK_ADA", "File aturan insight tidak ditemukan.")

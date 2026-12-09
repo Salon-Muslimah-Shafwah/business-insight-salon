@@ -24,10 +24,14 @@ Jalankan dari root repositori dengan Python 3.
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+export JWT_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+export OWNER_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
 python -m uvicorn api:app --reload
 ```
 
-Buka laporan di `http://localhost:8000/` atau dokumentasi Swagger di `http://localhost:8000/docs`. Untuk cek apakah proses API hidup, jalankan `curl http://localhost:8000/health`.
+Buka `http://localhost:8000/docs`, jalankan `POST /token` dengan body `{"password": "<nilai OWNER_PASSWORD>"}`, lalu buka `http://localhost:8000/` di browser yang sama. Login menyimpan JWT di cookie `HttpOnly` selama 30 menit. Gunakan HTTPS saat deploy agar browser mengirim cookie dan kredensial secara aman. [Perilaku cookie Secure di localhost](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#secure)
+
+Untuk akses dari klien API, ambil `access_token` dari respons `POST /token` dan kirim lewat header `Authorization: Bearer <access_token>`. Di Swagger, tempel token lewat tombol **Authorize**. Jalankan `curl http://localhost:8000/health` untuk mengecek proses API tanpa token.
 
 ## Data untuk laporan
 
@@ -45,7 +49,7 @@ Repositori menyertakan [`forecasting-7-hari.csv`](forecasting-7-hari.csv) di roo
 
 ## Deploy
 
-Dari root repositori, instal dependensi dan arahkan `DATA_DIR` ke direktori CSV di server.
+Dari root repositori, instal dependensi dan arahkan `DATA_DIR` ke direktori CSV di server. Atur `JWT_SECRET` dan `OWNER_PASSWORD` melalui konfigurasi rahasia server sebelum menyalakan API.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -57,8 +61,10 @@ DATA_DIR=/path/ke/data python -m uvicorn api:app --host 0.0.0.0 --port "${PORT:-
 | `DATA_DIR` | `data` | Direktori CSV input |
 | `ATURAN_PATH` | `aturan_insight.json` | File konfigurasi aturan insight |
 | `TIMEOUT_DETIK` | `20` | Batas waktu perhitungan insight |
+| `JWT_SECRET` | Wajib untuk autentikasi | Kunci HS256 acak minimal 32 byte. Gunakan nilai yang sama di semua instance layanan. |
+| `OWNER_PASSWORD` | Wajib untuk autentikasi | Kata sandi acak pemilik minimal 16 byte dan berbeda dari `JWT_SECRET`. |
 
-Path relatif dihitung dari direktori kerja proses API. Setelah deploy, cek `/health` untuk proses API dan `/insights` untuk memastikan data terbaca.
+Path relatif dihitung dari direktori kerja proses API. Setelah deploy, cek `/health` untuk proses API dan akses `/insights` dengan token untuk memastikan data terbaca.
 
 ## Tes lokal
 
@@ -73,8 +79,9 @@ python -m pytest -q tests
 
 | Endpoint | Respons |
 | --- | --- |
-| `GET /` | Laporan HTML |
+| `GET /` | Laporan HTML dengan JWT |
 | `GET /health` | Status proses API |
-| `GET /insights` | Insight terbaru dalam JSON |
-| `GET /aturan` | Versi dan ringkasan aturan insight |
+| `POST /token` | JWT akses pemilik yang berlaku 30 menit |
+| `GET /insights` | Insight terbaru dalam JSON dengan JWT |
+| `GET /aturan` | Versi dan ringkasan aturan insight dengan JWT |
 | `GET /docs` | Dokumentasi Swagger |

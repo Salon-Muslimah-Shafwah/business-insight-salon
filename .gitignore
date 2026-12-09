@@ -6,4 +6,6 @@ __pycache__/
 /data/
 /docs/README.engine.md
 /notebooks/
-/tests/
+/tests/*
+!/tests/requirements.txt
+!/tests/test_api.py
