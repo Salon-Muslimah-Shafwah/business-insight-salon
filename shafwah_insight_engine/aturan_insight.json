@@ -1,0 +1,258 @@
+{
+  "versi": "1.3-draft",
+  "dibuat": "2026-12-03",
+  "catatan": "Ambang adalah usulan awal dari data sintetis; ubah di sini tanpa mengubah kode. Tampilkan 3-5 insight, urut: peringatan > peluang > info; maks 2 per topik; label data sintetis wajib selama demo. INS-11 masih menunggu customer_bersih.csv (tanggal lahir).",
+  "pengaturan": {
+    "min_insight": 3,
+    "maks_insight": 5,
+    "maks_per_topik": 2,
+    "urutan_tingkat": [
+      "peringatan",
+      "peluang",
+      "info"
+    ],
+    "min_hari_data_valid": 14,
+    "label_sintetis": "Berdasarkan data contoh (sintetis)",
+    "filter_data": {
+      "is_legacy_batch": false,
+      "treatment_tidak_dikenal": false,
+      "kecualikan_customer_id": [
+        1
+      ]
+    },
+    "sumber_data": [
+      "transaksi_bersih.csv (SCRUM-18)",
+      "agregat_harian.csv (SCRUM-18)",
+      "transaksi_dengan_komisi.csv (SCRUM-19)",
+      "segmentasi_rfm.csv (SCRUM-24)"
+    ],
+    "aturan_komisi": {
+      "dasar_hitung": "harga normal item sebelum voucher",
+      "paket": "flat 10% (asumsi kerja, menunggu owner)",
+      "treatment_tidak_dikenal": "komisi ditahan Rp0 dan di-flag",
+      "pembulatan": "ROUND ke rupiah penuh"
+    }
+  },
+  "aturan": [
+    {
+      "id": "INS-01",
+      "nama": "Layanan terlaris",
+      "tingkat": "info",
+      "topik": "layanan",
+      "ambang": {
+        "periode_hari": 30,
+        "top_n": 3,
+        "min_hari_data": 14
+      },
+      "template": "Layanan terlaris {periode_hari} hari terakhir adalah {l1} ({n1} kali), {l2} ({n2}), dan {l3} ({n3}). Pastikan perlengkapannya selalu siap.",
+      "aktif": true,
+      "tindakan": "Pastikan perlengkapan dan stok untuk layanan itu cukup. Pertimbangkan menawarkannya dalam paket.",
+      "dibaca_oleh": "owner"
+    },
+    {
+      "id": "INS-02",
+      "nama": "Tren omzet",
+      "tingkat": "info/peringatan",
+      "topik": "omzet",
+      "ambang": {
+        "periode_hari": 30,
+        "naik_pct": 5,
+        "turun_pct": -5
+      },
+      "template": "Omzet {periode_hari} hari terakhir {omzet} atau {perubahan}% dibanding periode sebelumnya. {saran}",
+      "aktif": true,
+      "tindakan": "Jika naik, cari penyebabnya dan pertahankan. Jika turun, cek kategori mana yang turun (INS-04) dan jadwal stylist.",
+      "dibaca_oleh": "owner"
+    },
+    {
+      "id": "INS-03",
+      "nama": "Pola akhir pekan",
+      "tingkat": "peluang",
+      "topik": "jadwal",
+      "ambang": {
+        "rasio_min": 1.3
+      },
+      "template": "Omzet harian Sabtu-Minggu rata-rata {selisih}% lebih tinggi dari hari kerja. Hindari cuti stylist di akhir pekan dan siapkan stok.",
+      "aktif": true,
+      "tindakan": "Atur jadwal agar stylist masuk di akhir pekan dan siapkan stok lebih banyak.",
+      "dibaca_oleh": "owner"
+    },
+    {
+      "id": "INS-04",
+      "nama": "Pergeseran kategori",
+      "tingkat": "peluang/peringatan",
+      "topik": "kategori",
+      "ambang": {
+        "naik_pct": 15,
+        "turun_pct": -15,
+        "min_item_pembanding": 20
+      },
+      "template": "Omzet {kategori} {arah} {persen}%. {saran}",
+      "aktif": true,
+      "tindakan": "Jika naik, siapkan stok dan stylist. Jika turun, pertimbangkan promo atau cek harga dan kualitas layanan.",
+      "dibaca_oleh": "owner"
+    },
+    {
+      "id": "INS-05",
+      "nama": "Ketimpangan beban stylist",
+      "tingkat": "peringatan",
+      "topik": "stylist",
+      "ambang": {
+        "deviasi_pct": 25,
+        "min_stylist_aktif": 3,
+        "butuh_konfirmasi": null,
+        "kecualikan_stylist": [
+          "Prapti"
+        ],
+        "catatan": "Prapti = pemilik salon (dikonfirmasi 2026-12-03); dikeluarkan dari perbandingan karena peran berbeda."
+      },
+      "template": "Kontribusi omzet {stylist} {persen}% {di_bawah_atas} rata-rata tim. Tinjau pembagian pelanggan dan jadwal.",
+      "aktif": true,
+      "tindakan": "Tinjau pembagian pelanggan dan jadwal. Pastikan perbedaan bukan karena cuti atau perannya (misalnya pemilik yang juga melayani).",
+      "dibaca_oleh": "owner"
+    },
+    {
+      "id": "INS-06",
+      "nama": "Penetrasi paket",
+      "tingkat": "peluang",
+      "topik": "paket",
+      "ambang": {
+        "porsi_item_max_pct": 5
+      },
+      "template": "Paket hanya {persen}% dari item terjual. Tawarkan {paket_terlaris} kepada pelanggan layanan satuan.",
+      "aktif": true,
+      "tindakan": "Minta kasir menawarkan paket kepada pelanggan layanan satuan.",
+      "dibaca_oleh": "owner"
+    },
+    {
+      "id": "INS-07",
+      "nama": "Dominasi tunai",
+      "tingkat": "peringatan",
+      "topik": "pembayaran",
+      "ambang": {
+        "porsi_cash_min_pct": 60
+      },
+      "template": "Tunai {persen}% dari transaksi. Lakukan hitung kas harian dan dorong pembayaran QRIS.",
+      "aktif": true,
+      "tindakan": "Lakukan hitung kas harian dan arahkan pelanggan ke QRIS.",
+      "dibaca_oleh": "owner"
+    },
+    {
+      "id": "INS-08",
+      "nama": "Prakiraan permintaan",
+      "tingkat": "peluang/peringatan",
+      "topik": "forecast",
+      "ambang": {
+        "horizon_hari": 7,
+        "naik_pct": 10,
+        "turun_pct": -10,
+        "sumber": "model forecasting Devi"
+      },
+      "template": "Permintaan {kategori} diperkirakan {arah} {persen}% minggu depan. {saran}",
+      "aktif": true,
+      "tindakan": "Sesuaikan stok dan jadwal. Ingat ini perkiraan, bukan kepastian.",
+      "dibaca_oleh": "owner"
+    },
+    {
+      "id": "INS-09",
+      "nama": "Anomali omzet harian",
+      "tingkat": "peringatan",
+      "topik": "omzet",
+      "ambang": {
+        "z_max": -2,
+        "jendela_hari": 60
+      },
+      "template": "Omzet {tanggal} sebesar {omzet}, jauh di bawah biasanya. Periksa penyebabnya (libur, stylist absen, atau pencatatan).",
+      "aktif": true,
+      "tindakan": "Cek penyebabnya: libur, stylist absen, atau transaksi belum tercatat.",
+      "dibaca_oleh": "owner"
+    },
+    {
+      "id": "INS-10",
+      "nama": "Member berisiko pergi (At Risk)",
+      "tingkat": "peluang",
+      "topik": "retensi",
+      "ambang": {
+        "segmen": "At Risk",
+        "min_member": 5,
+        "sumber": "segmentasi_rfm.csv (SCRUM-24)"
+      },
+      "template": "{jumlah} member berstatus At Risk (dulu sering datang, kini menjauh). Hubungi mereka lewat WhatsApp secara manual.",
+      "aktif": true,
+      "tindakan": "Hubungi member secara manual lewat WhatsApp dengan pengingat atau promo personal.",
+      "dibaca_oleh": "owner"
+    },
+    {
+      "id": "INS-11",
+      "nama": "Ulang tahun member",
+      "tingkat": "peluang",
+      "topik": "member",
+      "ambang": {
+        "hari_ke_depan": 7,
+        "butuh_file": "customer_bersih.csv",
+        "catatan": "tanggal lahir belum ada di segmentasi_rfm.csv"
+      },
+      "template": "{jumlah} member berulang tahun dalam {hari} hari ke depan. Siapkan potongan ulang tahun di kasir.",
+      "aktif": true,
+      "tindakan": "Siapkan potongan ulang tahun di kasir dan sampaikan ucapan selamat.",
+      "dibaca_oleh": "owner"
+    },
+    {
+      "id": "INS-12",
+      "nama": "Rasio komisi",
+      "tingkat": "peringatan",
+      "topik": "komisi",
+      "ambang": {
+        "selisih_poin_maks": 1,
+        "rata_rata_bulan": 3,
+        "sumber": "transaksi_dengan_komisi.csv (komisi_rp_final, SCRUM-19)",
+        "catatan": "komisi paket memakai asumsi flat 10%"
+      },
+      "template": "Komisi mencapai {persen}% dari omzet, naik dari {sebelumnya}%. Komisi paket memakai asumsi flat 10%.",
+      "aktif": true,
+      "tindakan": "Tinjau komisi dan penjualan; ingat tarif komisi paket masih asumsi kerja.",
+      "dibaca_oleh": "owner"
+    },
+    {
+      "id": "INS-13",
+      "nama": "Member potensial",
+      "tingkat": "peluang",
+      "topik": "retensi",
+      "ambang": {
+        "segmen": "Potensial",
+        "min_member": 10,
+        "sumber": "segmentasi_rfm.csv (SCRUM-24)"
+      },
+      "template": "{jumlah} member berstatus Potensial (masih aktif tetapi jarang datang). Pertimbangkan program loyalitas untuk menaikkan frekuensi.",
+      "aktif": true,
+      "tindakan": "Tawarkan program loyalitas atau promo kunjungan berikutnya untuk menaikkan frekuensi.",
+      "dibaca_oleh": "owner"
+    },
+    {
+      "id": "INS-14",
+      "nama": "Ketergantungan pada member Champions",
+      "tingkat": "info",
+      "topik": "retensi",
+      "ambang": {
+        "segmen": "Champions",
+        "porsi_spend_min_pct": 30,
+        "sumber": "segmentasi_rfm.csv (SCRUM-24)"
+      },
+      "template": "Member Champions ({jumlah} orang, {persen_member}% member) menyumbang {persen_spend}% belanja member.",
+      "aktif": true,
+      "tindakan": "Jaga hubungan dengan member Champions, misalnya ucapan terima kasih atau prioritas layanan.",
+      "dibaca_oleh": "owner"
+    }
+  ],
+  "cara_baca": {
+    "apa_ini": "Daftar aturan \"jika data begini, maka muncul saran begini\" untuk dashboard owner. Mesin menghitung angka dari data, memeriksa tiap aturan, lalu memilih 3-5 yang paling penting.",
+    "arti_isian": {
+      "id": "kode aturan",
+      "tingkat": "peringatan (perlu perhatian), peluang (bisa dimanfaatkan), info (sekadar kabar)",
+      "ambang": "batas angka yang membuat aturan muncul; boleh diubah",
+      "template": "bentuk kalimat; kata dalam kurung kurawal diganti angka dari data",
+      "tindakan": "saran langkah untuk owner",
+      "aktif": "false berarti aturan dimatikan"
+    }
+  }
+}
