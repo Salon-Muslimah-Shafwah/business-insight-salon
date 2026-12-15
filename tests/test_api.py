@@ -1,4 +1,6 @@
+import csv
 import time
+from datetime import date, timedelta
 
 import jwt
 import pytest
@@ -8,6 +10,75 @@ import api, insight_engine
 
 PASSWORD = "password-khusus-pengujian"
 SECRET = "kunci-jwt-khusus-pengujian-sepanjang-32-byte"
+
+
+
+def write_csv(path, rows):
+    with path.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=rows[0])
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+@pytest.fixture(scope="module")
+def sample_data(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("insight-sample")
+    transactions, commissions, daily = [], [], []
+    start = date(2026, 10, 1)
+    treatments = (
+        ("Potong rambut", "Perawatan Rambut"),
+        ("Hair mask", "Perawatan Rambut"),
+        ("Perawatan badan", "Perawatan Badan"),
+    )
+    for offset in range(31):
+        day = start + timedelta(days=offset)
+        weekend = day.weekday() >= 5
+        price = 100_000 if weekend else 50_000
+        daily.append({"tanggal": day, "is_weekend": weekend, "omzet": 3 * price})
+        for title, category in treatments:
+            item_id = len(transactions) + 1
+            transactions.append({
+                "item_id": item_id,
+                "tanggal": day,
+                "transaction_id": item_id,
+                "payment_method": "CASH",
+                "price": price,
+                "treatment_type": "SINGLE",
+                "treatment_title": title,
+                "kategori_layanan": category,
+                "paket_title": "",
+                "stylist": "Stylist contoh",
+                "is_legacy_batch": False,
+                "treatment_tidak_dikenal": False,
+            })
+            commissions.append({
+                "item_id": item_id,
+                "komisi_persen_final": 10,
+                "komisi_rp_final": price // 10,
+            })
+
+    write_csv(folder / "transaksi_bersih_v2.csv", transactions)
+    write_csv(folder / "transaksi_dengan_komisi.csv", commissions)
+    write_csv(folder / "agregat_harian.csv", daily)
+    write_csv(folder / "customer_bersih.csv", [{"customer_id": 2, "birth_date": "1990-11-04"}])
+    write_csv(folder / "segmentasi_rfm.csv", [
+        {"customer_id": 2, "segmen": "Champions", "monetary": 250_000},
+    ])
+    write_csv(folder / "forecasting-7-hari.csv", [
+        {
+            "Tanggal": date(2026, 11, day),
+            "Kategori": "Perawatan Rambut",
+            "Prediksi_Jumlah_Item": 1,
+        }
+        for day in range(1, 8)
+    ])
+    return folder
+
+
+@pytest.fixture(autouse=True)
+def use_sample_data(sample_data, monkeypatch):
+    monkeypatch.setattr(api, "DATA_DIR", str(sample_data))
+    monkeypatch.setattr(api, "_cache", {"kunci": None, "hasil": None})
 
 
 @pytest.fixture

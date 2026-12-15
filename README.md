@@ -68,7 +68,7 @@ Path relatif dihitung dari direktori kerja proses API. Setelah deploy, cek `/hea
 
 ## Tes lokal
 
-Dari workspace yang memiliki `tests/` dan CSV input, jalankan perintah ini dari root.
+Tes memakai CSV sintetis yang dibuat otomatis. Jalankan perintah ini dari root repositori.
 
 ```bash
 python -m pip install -r tests/requirements.txt
