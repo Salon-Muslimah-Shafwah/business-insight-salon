@@ -147,7 +147,7 @@ def health():
 async def ambil_insight():
     if not Path(ATURAN_PATH).exists():
         raise Galat(500, "ATURAN_TIDAK_ADA", "File aturan insight tidak ditemukan.")
-    for nama in ("transaksi_bersih_v2.csv", "transaksi_dengan_komisi.csv", "agregat_harian.csv",
+    for nama in ("transaksi_bersih_v2.csv", "transaksi_dengan_komisi_pro_rata.csv", "agregat_harian.csv",
                  "segmentasi_rfm.csv", "customer_bersih.csv"):
         if not (Path(DATA_DIR) / nama).exists():
             raise Galat(404, "DATA_TIDAK_ADA", f"File data {nama} tidak ditemukan.")

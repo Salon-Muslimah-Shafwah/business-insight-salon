@@ -29,7 +29,7 @@ class Data:
         flt = cfg["pengaturan"]["filter_data"]
         # transaksi_bersih_v2 (ID member terbaru, SCRUM-18) + komisi final per item (SCRUM-19, kunci item_id)
         t = pd.read_csv(f / "transaksi_bersih_v2.csv", parse_dates=["tanggal"])
-        k = pd.read_csv(f / "transaksi_dengan_komisi.csv", usecols=["item_id", "komisi_persen_final", "komisi_rp_final"])
+        k = pd.read_csv(f / "transaksi_dengan_komisi_pro_rata.csv", usecols=["item_id", "komisi_persen_final", "komisi_rp_final"])
         t = t.merge(k, on="item_id", how="left", validate="1:1")
         self.cust = pd.read_csv(f / "customer_bersih.csv", parse_dates=["birth_date"])
         self.t_all = t
