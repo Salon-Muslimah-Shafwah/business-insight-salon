@@ -40,7 +40,7 @@ Simpan lima CSV input berikut di `data/` pada root repositori atau di direktori 
 | File | Isi |
 | --- | --- |
 | `transaksi_bersih_v2.csv` | Item dan nilai transaksi |
-| `transaksi_dengan_komisi.csv` | Komisi per item |
+| `transaksi_dengan_komisi_pro_rata.csv` | Komisi per item dengan pro-rata paket dan pembulatan per treatment |
 | `agregat_harian.csv` | Ringkasan transaksi dan omzet harian |
 | `customer_bersih.csv` | Data pelanggan dan kunjungan |
 | `segmentasi_rfm.csv` | Segmen dan riwayat belanja pelanggan |
