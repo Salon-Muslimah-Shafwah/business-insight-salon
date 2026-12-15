@@ -58,7 +58,7 @@ def sample_data(tmp_path_factory):
             })
 
     write_csv(folder / "transaksi_bersih_v2.csv", transactions)
-    write_csv(folder / "transaksi_dengan_komisi.csv", commissions)
+    write_csv(folder / "transaksi_dengan_komisi_pro_rata.csv", commissions)
     write_csv(folder / "agregat_harian.csv", daily)
     write_csv(folder / "customer_bersih.csv", [{"customer_id": 2, "birth_date": "1990-11-04"}])
     write_csv(folder / "segmentasi_rfm.csv", [

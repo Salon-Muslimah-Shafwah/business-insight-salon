@@ -23,12 +23,12 @@
     "sumber_data": [
       "transaksi_bersih.csv (SCRUM-18)",
       "agregat_harian.csv (SCRUM-18)",
-      "transaksi_dengan_komisi.csv (SCRUM-19)",
+      "transaksi_dengan_komisi_pro_rata.csv (SCRUM-19)",
       "segmentasi_rfm.csv (SCRUM-24)"
     ],
     "aturan_komisi": {
       "dasar_hitung": "harga normal item sebelum voucher",
-      "paket": "flat 10% (asumsi kerja, menunggu owner)",
+      "paket": "pro-rata berdasarkan harga minimum komponen, dibulatkan per treatment",
       "treatment_tidak_dikenal": "komisi ditahan Rp0 dan di-flag",
       "pembulatan": "ROUND ke rupiah penuh"
     }
@@ -205,10 +205,10 @@
       "ambang": {
         "selisih_poin_maks": 1,
         "rata_rata_bulan": 3,
-        "sumber": "transaksi_dengan_komisi.csv (komisi_rp_final, SCRUM-19)",
-        "catatan": "komisi paket memakai asumsi flat 10%"
+        "sumber": "transaksi_dengan_komisi_pro_rata.csv (komisi_rp_final, SCRUM-19)",
+        "catatan": "komisi paket dibagi pro-rata per treatment"
       },
-      "template": "Komisi mencapai {persen}% dari omzet, naik dari {sebelumnya}%. Komisi paket memakai asumsi flat 10%.",
+      "template": "Komisi mencapai {persen}% dari omzet, naik dari {sebelumnya}%. Komisi paket dihitung pro-rata per treatment.",
       "aktif": true,
       "tindakan": "Tinjau komisi dan penjualan; ingat tarif komisi paket masih asumsi kerja.",
       "dibaca_oleh": "owner"
