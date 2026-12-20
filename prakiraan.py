@@ -80,16 +80,15 @@ def prakirakan(baris: list[dict], sampai: date) -> dict:
 
     hasil = MODEL[terpilih](y, awal)
     galat = selisih[terpilih]
-    galat_total = galat.sum(axis=1)
-    total_bawah, total_atas = np.quantile(galat_total, [0.1, 0.9])
-    # Per kategori yang ditampilkan jumlah seminggu, jadi rentangnya dari selisih terbesar per minggu uji.
-    galat_minggu = galat.reshape(n_blok, HORIZON, -1).sum(axis=1)
+    # Rentang simetris dari besar selisihnya: beberapa minggu uji yang meleset ke satu arah belum berarti polanya begitu.
+    lebar_hari = np.quantile(np.abs(galat.sum(axis=1)), 0.8)
+    # Per kategori yang ditampilkan jumlah seminggu, jadi lebarnya selisih terbesar per minggu uji.
+    lebar_minggu = np.abs(galat.reshape(n_blok, HORIZON, -1).sum(axis=1)).max(axis=0)
 
-    def rentang(nilai, low, high):
-        # Rentang selalu memuat prediksinya sendiri, walau galat backtest condong ke satu arah.
+    def rentang(nilai, lebar):
         return {"prediksi": round(float(nilai), 1),
-                "bawah": round(max(0.0, float(nilai + min(low, 0))), 1),
-                "atas": round(float(nilai + max(high, 0)), 1)}
+                "bawah": round(max(0.0, float(nilai - lebar)), 1),
+                "atas": round(float(nilai + lebar), 1)}
 
     return {
         "cukup": True,
@@ -100,13 +99,13 @@ def prakirakan(baris: list[dict], sampai: date) -> dict:
         "mae": {nama: round(nilai, 2) for nama, nilai in mae.items()},
         "harian": [
             {"tanggal": sampai + timedelta(days=i + 1),
-             **rentang(hasil[i].sum(), total_bawah, total_atas)}
+             **rentang(hasil[i].sum(), lebar_hari)}
             for i in range(HORIZON)
         ],
         "kategori": [
             {"kategori": nama,
              "minggu_lalu": int(y[-HORIZON:, k].sum()),
-             **rentang(hasil[:, k].sum(), galat_minggu[:, k].min(), galat_minggu[:, k].max())}
+             **rentang(hasil[:, k].sum(), lebar_minggu[k])}
             for k, nama in enumerate(kategori)
         ],
     }
