@@ -9,6 +9,7 @@ API dan laporan operasional untuk Salon Muslimah Shafwah. Engine membaca data tr
 | `api.py` | Entry point FastAPI |
 | `insight_engine.py` | Evaluasi aturan dan penyusunan insight |
 | `forecast.py` | Perbandingan transaksi aktual dengan forecast |
+| `prakiraan.py` | Prakiraan 7 hari per kategori (`POST /forecast`), dilatih ulang dari data yang dikirim |
 | `laporan.py` | Render laporan HTML |
 | `aturan_insight.json` | Ambang, template narasi, dan aturan aktif |
 | `requirements.txt` | Dependensi runtime |
@@ -83,5 +84,6 @@ python -m pytest -q tests
 | `GET /health` | Status proses API |
 | `POST /token` | JWT akses pemilik yang berlaku 30 menit |
 | `GET /insights` | Insight terbaru dalam JSON dengan JWT |
+| `POST /forecast` | Prakiraan jumlah layanan 7 hari per kategori dengan JWT. Isi: `sampai` (hari terakhir yang lengkap) dan `data` (`tanggal`, `kategori`, `jumlah`). Random Forest dibandingkan dengan rata-rata hari yang sama, dan yang errornya lebih kecil dipakai. Butuh minimal 56 hari; kurang dari itu `cukup: false`. |
 | `GET /aturan` | Versi dan ringkasan aturan insight dengan JWT |
 | `GET /docs` | Dokumentasi Swagger |

@@ -4,6 +4,7 @@ Jalankan:  uvicorn api:app --reload
 Konfigurasi lewat environment: DATA_DIR, ATURAN_PATH, TIMEOUT_DETIK, JWT_SECRET, OWNER_PASSWORD.
 """
 import asyncio, json, os, time
+from datetime import date, timedelta
 from hmac import compare_digest
 from pathlib import Path
 from typing import Any, Optional
@@ -16,6 +17,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, SecretStr
 
 import insight_engine
+import prakiraan
 from laporan import render_laporan
 
 DATA_DIR = os.getenv("DATA_DIR", "data")
@@ -62,6 +64,17 @@ class HasilInsight(BaseModel):
     dilewati: list[Dilewati]
     tidak_terpilih: list[TidakTerpilih]
     peringatan_sistem: list[str]
+
+
+class JumlahHarian(BaseModel):
+    tanggal: date
+    kategori: str = Field(min_length=1, max_length=120)
+    jumlah: int = Field(ge=0, le=10_000)
+
+
+class PermintaanPrakiraan(BaseModel):
+    sampai: date = Field(description="hari terakhir yang datanya lengkap; prakiraan mulai sehari setelahnya")
+    data: list[JumlahHarian] = Field(max_length=30_000)
 
 
 class GalatResponse(BaseModel):
@@ -157,6 +170,17 @@ async def ambil_insight():
         raise Galat(504, "TIMEOUT", f"Perhitungan insight melebihi {TIMEOUT_DETIK:g} detik.")
     except Exception as e:  # kegagalan engine tidak boleh menjatuhkan dashboard
         raise Galat(500, "ENGINE_GAGAL", f"Perhitungan insight gagal: {type(e).__name__}")
+
+
+# def biasa: FastAPI menjalankannya di thread terpisah, jadi pelatihan model tidak menahan /health.
+@app.post("/forecast", dependencies=[Depends(wajib_jwt)], responses={422: {"model": GalatResponse}},
+          summary="Prakiraan jumlah layanan 7 hari per kategori dari data yang dikirim")
+def ambil_prakiraan(permintaan: PermintaanPrakiraan):
+    awal = permintaan.sampai - timedelta(days=prakiraan.MAKS_HARI)
+    if any(not awal < b.tanggal <= permintaan.sampai for b in permintaan.data):
+        raise Galat(422, "TANGGAL_DI_LUAR_RENTANG",
+                    f"Tanggal data harus dalam {prakiraan.MAKS_HARI} hari sampai {permintaan.sampai}.")
+    return prakiraan.prakirakan([b.model_dump() for b in permintaan.data], permintaan.sampai)
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False, dependencies=[Depends(wajib_jwt)])

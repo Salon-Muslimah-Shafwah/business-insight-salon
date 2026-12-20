@@ -2,9 +2,9 @@ name: CI/CD
 
 on:
   pull_request:
-    branches: [main, development]
+    branches: [main, development, rilis-2027]
   push:
-    branches: [main, development]
+    branches: [main, development, rilis-2027]
   workflow_dispatch:
 
 permissions:

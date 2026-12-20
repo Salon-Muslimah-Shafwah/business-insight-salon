@@ -3,3 +3,4 @@ numpy
 fastapi
 uvicorn
 PyJWT>=2.15.1,<3
+scikit-learn
